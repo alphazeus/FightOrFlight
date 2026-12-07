@@ -40,6 +40,8 @@ target_include_directories(rlimgui_lib PUBLIC
 
 target_link_libraries(rlimgui_lib PUBLIC raylib)
 
-add_executable(FightOrFlight src/main.cpp)
+add_executable(FightOrFlight src/main.cpp
+    src/game/Player.cpp)
+target_include_directories(FightOrFlight PRIVATE src)
 target_compile_features(FightOrFlight PRIVATE cxx_std_20)
 target_link_libraries(FightOrFlight PRIVATE raylib rlimgui_lib)
