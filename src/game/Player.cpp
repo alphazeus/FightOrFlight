@@ -44,7 +44,7 @@ void Player::update(float dt) {
 
 void Player::render() const {
     // Slightly brighter tint during dash
-    Color body_color = is_dashing() ? Color{180, 245, 255, 255} : SKYBLUE;
+    Color body_color = is_dashing() ? ORANGE : SKYBLUE;
     DrawCircleV(pos, radius, body_color);
 
     if (is_invulnerable()) {
@@ -56,6 +56,6 @@ void Player::render() const {
         pos.x + facing_dir.x * (radius + 8.0f),
         pos.y + facing_dir.y * (radius + 8.0f)
     };
-    DrawLineEx(pos, tip, 3.0f, WHITE);
+    DrawCircleV(tip, 3.0f, WHITE);
 
 }

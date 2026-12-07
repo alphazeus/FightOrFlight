@@ -69,3 +69,6 @@ Testing/
 
 # Visual Studio Code
 .vscode/
+
+# Imgui generated files
+imgui.ini
