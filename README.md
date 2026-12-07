@@ -10,9 +10,9 @@
 
 - [X] Window opens at 1280×720 with Raylib and `rlImGui` initialized
 - [X] WASD movement is normalized so diagonal movement is not faster
-- [ ] Spacebar triggers a `0.18s` dash with `0.25s` invulnerability
-- [ ] Invulnerability is visible through a white ring around the player
-- [ ] A projectile fires automatically every `0.4s`
+- [X] Spacebar triggers a `0.18s` dash with `0.25s` invulnerability
+- [X] Invulnerability is visible through a white ring around the player
+- [X] A projectile fires automatically every `0.4s`
 
 ### Milestone 2 - Swarms and Clean Deletion
 

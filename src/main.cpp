@@ -5,6 +5,9 @@
 #include "rlImGui.h"
 #include "core/GameConfig.hpp"
 #include "game/Player.hpp"
+#include "game/Projectile.hpp"
+#include "game/weapons.hpp"
+#include <vector>
 
 int main(){
     constexpr int screen_width = GameConfig::screen_width;
@@ -17,6 +20,12 @@ int main(){
     rlImGuiSetup(true);
 
     Player player{};
+    std::vector<Projectile> projectiles;
+    projectiles.reserve(128);
+
+    std::vector<WeaponVariant> weapons;
+    weapons.emplace_back(BoltLauncher{});
+
     Color arena_bg = Color{ 18, 22, 0, 255 };
     bool show_debug = true;
     
@@ -27,6 +36,8 @@ int main(){
         }
 
         player.update(GameConfig::fixed_dt);
+        update_weapons(weapons, player, projectiles, GameConfig::fixed_dt);
+        update_projectiles(projectiles, GameConfig::fixed_dt);
 
         BeginDrawing();
         ClearBackground(arena_bg);
@@ -39,6 +50,7 @@ int main(){
             DARKGRAY
         );
 
+        render_projectiles(projectiles);
         player.render();
 
         const char* dash_status = player.can_dash() ? "DASH: READY (SPACE)" : "DASH: RECHARGING...";
@@ -59,6 +71,11 @@ int main(){
             ImGui::Separator();
             ImGui::Text("Invulnerable: %s", player.is_invulnerable() ? "YES" : "no");
             ImGui::Text("Cooldown left: %.2fs", player.dash_cooldown);
+            if (auto* bolt = std::get_if<BoltLauncher>(&weapons.front())) {
+                ImGui::Separator();
+                ImGui::SliderFloat("Fire Interval", &bolt->fire_interval, 0.05f, 1.20f, "%.2f s");
+                ImGui::SliderFloat("Bolt Speed", &bolt->projectile_speed, 200.0f, 1200.0f, "%.0f px/s");
+            }
             ImGui::End();
         }
         rlImGuiEnd();
