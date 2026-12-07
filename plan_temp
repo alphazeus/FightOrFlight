@@ -1,0 +1,198 @@
+
+---
+
+### Milestone 1: The "Feel" Foundation (Movement, Dash & Auto-Fire)
+
+**Goal:** Get a controllable cyan circle on screen that moves smoothly, dashes with invulnerability frames, and automatically shoots projectiles toward the mouse or nearest direction.
+
+#### Why We Build This First
+
+In a bullet-heaven game, you spend 100% of your time moving and dodging. If movement feels sluggish or the dash feels unresponsive, no amount of cool weapons later will save the game. Locking down the **game loop timing** first also prevents physics from speeding up on a 144Hz monitor compared to a 60Hz monitor.
+
+#### Key Design Decisions
+
+1. **Fixed-Timestep Simulation (`SimClock`)**
+* *The Problem:* Frame times fluctuate. One frame takes 16ms, the next takes 33ms. If you multiply movement by raw frame time everywhere, dashes and timers behave slightly differently on different PCs.
+* *The Solution:* Separate **rendering** (as fast as the monitor allows) from **simulation** (locked to 60 ticks per second, `dt = 1.0f / 60.0f`).
+
+
+2. **State-Driven Player Timers**
+* Instead of boolean flags like `bool isDashing` and `bool isInvulnerable` that can easily get out of sync, use simple countdown floats:
+```cpp
+struct Player {
+    Vector2 pos{640.0f, 360.0f};
+    Vector2 dash_dir{1.0f, 0.0f};
+    float move_speed = 260.0f;
+    float dash_timer = 0.0f;      // > 0 means currently dashing
+    float dash_cooldown = 0.0f;   // > 0 means dash cannot be used yet
+    float invuln_timer = 0.0f;    // > 0 means immune to damage
+};
+
+```
+
+
+* *Why this works:* Every frame, you simply subtract `dt` from any timer above zero. There is no forgotten "reset flag" bug.
+
+
+3. **Why `rlImGui` Goes In Now**
+* Adding `rlImGuiSetup(true)` in Milestone 1 takes 5 lines of code and gives you a live window where you can drag sliders for `move_speed` and `dash_cooldown` while playing—no recompiling needed to tune how the dash feels.
+
+
+
+#### Milestone 1 Checklist
+
+* [ ] Window opens at 1280×720 with Raylib + `rlImGui` initialized.
+* [ ] WASD movement normalized (`Vector2Normalize`) so diagonal movement isn't 41% faster than horizontal movement.
+* [ ] Spacebar triggers a 0.18s burst of high speed (`dash_timer`) and grants 0.25s of `invuln_timer` (draw a white ring around the player while invulnerable so the player *sees* their safety window).
+* [ ] A single auto-firing projectile spawns every 0.4s and travels across the screen.
+
+---
+
+### Milestone 2: Swarms, Spatial Grid & Clean Deletion
+
+**Goal:** Spawn waves of distinct enemy shapes that chase the player, collide efficiently with projectiles, flash white when hit, and disappear cleanly when killed.
+
+#### Why We Build This Second
+
+Once shooting works, you need targets. However, bullet-heaven games live or die by entity count: 500 enemies × 200 bullets = 100,000 distance checks per frame. Building the spatial grid now means your frame rate stays locked at 60+ FPS even when the screen is packed.
+
+#### Key Design Decisions
+
+1. **Plain Data Structs Over Inheritance**
+* Instead of `class Swarmer : public Enemy`, `class Tank : public Enemy`, use a single `Enemy` struct with an `enum class EnemyType { Swarmer, Tank, Ranged }`:
+```cpp
+struct Enemy {
+    EnemyType type = EnemyType::Swarmer;
+    Vector2 pos{};
+    float radius = 14.0f;
+    float hp = 30.0f;
+    float speed = 110.0f;
+    float flash_timer = 0.0f; // White hit-flash feedback
+};
+
+```
+
+
+* *Why this works:* All enemies sit contiguously in a single `std::vector<Enemy>`. The CPU reads them sequentially from cache with zero pointer chasing.
+
+
+2. **Spatial Grid with `std::array` + `std::span**`
+* Divide the 1280×720 arena into a 16×12 grid of 80×60 pixel cells.
+* Each tick, clear the grid (`count = 0`, zero heap allocations!) and insert each enemy's `int` index into its cell.
+* When a bullet checks collisions, it asks the grid for a `std::span<const int>` of enemies in its cell (and adjacent cells if near a border). You only check ~3–5 nearby enemies instead of 500.
+
+
+3. **Safe Deletion with `std::erase_if` (C++20)**
+* *Beginner trap:* Deleting elements from a `std::vector` inside a `for` loop invalidates indices and skips elements.
+* *Modern C++ solution:* Mark dead enemies (`hp <= 0.0f`) during collision resolution, then sweep all dead entities in one clean line at the end of the tick:
+```cpp
+std::erase_if(enemies, [](const Enemy& e) { return e.hp <= 0.0f; });
+std::erase_if(projectiles, [](const Projectile& p) { return !p.alive; });
+
+```
+
+
+
+
+
+#### Milestone 2 Checklist
+
+* [ ] Enemies spawn outside the arena edges so they walk into view naturally.
+* [ ] Triangle swarmers (fast, low HP), square tanks (slow, high HP), and hexagon ranged enemies render clearly.
+* [ ] Hit enemies flash `WHITE` for 0.07s (`flash_timer`) and spawn a small burst of colored particles on death.
+* [ ] `rlImGui` displays live entity count and frame time so you can verify zero slowdowns at 500+ enemies.
+
+---
+
+### Milestone 3: Risk-Reward XP Gems & The Level-Up Draft
+
+**Goal:** Defeated enemies drop expiring XP crystals; collecting enough pauses combat cleanly and offers 3 randomized upgrade cards.
+
+#### Why We Build This Third
+
+This closes the core psychological loop of a bullet-heaven: **Kill → Risk danger to grab XP → Grow stronger → Kill bigger waves**.
+
+#### Key Design Decisions
+
+1. **Expiring Gems Create Movement Decisions**
+* If XP stays forever, the optimal strategy is to stand still in a corner. Giving `XpGem` a `float lifetime = 15.0f` (and blinking it during its last 3 seconds) forces the player to weave through danger using their Dash.
+* Add a `magnet_radius` on the player: once a gem enters that radius, it accelerates toward `player.pos`.
+
+
+2. **`std::variant` for Game States (No "Half-Paused" Bugs)**
+* *The Problem:* Using `bool isPaused` often leads to bugs where movement stops, but cooldown timers or spawn clocks keep ticking in the background.
+* *The Solution:* Model the whole game mode as a `std::variant`:
+```cpp
+struct PlayingState {};
+struct LevelUpDraftState {
+    std::array<UpgradeOption, 3> choices;
+};
+struct GameOverState {
+    int final_kills = 0;
+    float survival_time = 0.0f;
+};
+
+using GameState = std::variant<PlayingState, LevelUpDraftState, GameOverState>;
+
+```
+
+
+* When `GameState` holds `LevelUpDraftState`, the simulation update function simply isn't called—only the draft UI renders and waits for keys `1`, `2`, or `3` (or a mouse click).
+
+
+
+#### Milestone 3 Checklist
+
+* [ ] Enemies drop `XpGem` structs with value and 15s expiration timer.
+* [ ] XP bar at the top of the screen fills up; reaching `xp_to_next_level` switches `GameState` to `LevelUpDraftState`.
+* [ ] 3 upgrade choices appear (e.g., *+20% Move Speed*, *+15% Magnet Radius*, or *Equip New Weapon*).
+* [ ] Selecting an option applies the upgrade and transitions back to `PlayingState`.
+
+---
+
+### Milestone 4: Weapon Synergies, Status Effects & Persistence
+
+**Goal:** Expand combat depth with 4 distinct weapon behaviors, elemental combos (`Burn`, `Chill`, `Shock`), combo fever milestones, and saved high scores.
+
+#### Why We Build This Last
+
+Now that the core loop, spatial grid, and upgrade draft are rock-solid, adding new weapons and elements becomes modular content creation rather than engine surgery.
+
+#### Key Design Decisions
+
+1. **Weapons as Value Types (`std::variant` + `std::visit`)**
+* Give the player `std::array<std::optional<WeaponVariant>, 4> weapons;`.
+* Each weapon struct (`OrbitingBlade`, `HomingMissile`, `ChainLightning`, `NovaPulse`) holds only the variables it actually needs.
+* Adding a new weapon later means adding one struct to the `std::variant`—the compiler will immediately warn you anywhere you forgot to handle the new type.
+
+
+2. **Elemental Synergies via `std::optional<StatusEffect>**`
+* Instead of giving every enemy 5 unused status fields, attach `std::optional<StatusEffect> status;` to `Enemy`.
+* **Synergy payoff:** Design interactions between weapons and statuses—for example, hitting a `Chill`-slowed enemy with `ChainLightning` deals +50% bonus damage and jumps to +2 extra targets. That encourages players to draft *combinations* rather than just picking raw damage.
+
+
+3. **Combo Callbacks (`std::function`)**
+* `ComboSystem` tracks kills within a 2-second window. When `count` hits multiples of 10, it fires `on_milestone(count)`—triggering brief screen shake, spawning a healing orb, or granting +30% fire rate for 4 seconds.
+
+
+4. **High-Score Persistence (`std::filesystem`)**
+* On transition to `GameOverState`, check `std::filesystem::exists("save/records.txt")`, compare against your best survival time and kill count, and write the updated record safely.
+
+
+
+#### Milestone 4 Checklist
+
+* [ ] All 4 weapons (`OrbitingBlade`, `HomingMissile`, `ChainLightning`, `NovaPulse`) operate independently across the 4 player slots.
+* [ ] Elemental modifiers apply `Burn` (DPS), `Chill` (40% slow), and `Shock` (arc damage) using `std::chrono::steady_clock`.
+* [ ] `std::views::filter` powers target selection for `HomingMissile` and `ChainLightning`.
+* [ ] Combo meter rewards aggressive play, and best runs persist across restarts via `std::filesystem`.
+
+---
+
+### Recommended Workflow Rhythm
+
+As you build each milestone, follow a tight **15-minute loop**:
+
+1. Write the smallest compiling piece (e.g., just the `Player` struct and circle drawing).
+2. Run it immediately and verify visually.
+3. Expose 1–2 parameters in `rlImGui` to tune how it feels before moving to the next piece.
