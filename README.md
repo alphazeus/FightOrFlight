@@ -1,5 +1,9 @@
 # Fight Or Flight
 
+<p align="center">
+  <img src="images/milestones/first_screen.png" alt="Fight Or Flight first screen">
+</p>
+
 ### Milestone 1 - The Feel Foundation
 
 > Movement, dash, and auto-fire
