@@ -2,6 +2,7 @@
 #include "core/GameConfig.hpp"
 #include "raymath.h"
 #include <algorithm>
+#include <iostream>
 
 void Player::update(float dt) {
     // Update timers
@@ -56,6 +57,6 @@ void Player::render() const {
         pos.x + facing_dir.x * (radius + 8.0f),
         pos.y + facing_dir.y * (radius + 8.0f)
     };
-    DrawCircleV(tip, 3.0f, WHITE);
+    DrawPoly(tip, 3, 5.0f, atan2f(facing_dir.y, facing_dir.x)*RAD2DEG, WHITE);
 
 }
