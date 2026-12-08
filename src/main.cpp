@@ -6,7 +6,9 @@
 #include "core/GameConfig.hpp"
 #include "game/Player.hpp"
 #include "game/Projectile.hpp"
-#include "game/weapons.hpp"
+#include "game/Weapons.hpp"
+#include "game/Enemy.hpp"
+#include "game/WaveDirector.hpp"
 #include <vector>
 
 int main(){
@@ -20,8 +22,13 @@ int main(){
     rlImGuiSetup(true);
 
     Player player{};
+    WaveDirector wave_director{};
+
     std::vector<Projectile> projectiles;
-    projectiles.reserve(128);
+    projectiles.reserve(256);
+
+    std::vector<Enemy> enemies;
+    enemies.reserve(512);
 
     std::vector<WeaponVariant> weapons;
     weapons.emplace_back(BoltLauncher{});
@@ -36,6 +43,8 @@ int main(){
         }
 
         player.update(GameConfig::fixed_dt);
+        wave_director.update(enemies, GameConfig::fixed_dt);
+        update_enemies(enemies, player, GameConfig::fixed_dt);
         update_weapons(weapons, player, projectiles, GameConfig::fixed_dt);
         update_projectiles(projectiles, GameConfig::fixed_dt);
 
@@ -50,31 +59,27 @@ int main(){
             DARKGRAY
         );
 
+        render_enemies(enemies);
         render_projectiles(projectiles);
         player.render();
 
-        const char* dash_status = player.can_dash() ? "DASH: READY (SPACE)" : "DASH: RECHARGING...";
-        Color status_color = player.can_dash() ? GREEN : GRAY;
-        DrawText("WASD: Move | SPACE: Dash | F1: Inspector", 32, 30, 18, LIGHTGRAY);
-        DrawText(dash_status, 32, 56, 18, status_color);
+        DrawText("WASD: Move | Mouse: Aim | SPACE: Dash | F1: Inspector", 32, 30, 18, LIGHTGRAY);
 
         rlImGuiBegin();
         if (show_debug) {
-            ImGui::Begin("Milestone 1 Inspector");
+            ImGui::Begin("Milestone 2 Inspector");
             ImGui::Text("FPS: %d", GetFPS());
+            ImGui::Text("Run Time: %.1fs", wave_director.elapsed_time);
+            ImGui::Text("Active Enemies: %zu", enemies.size());
+            ImGui::Text("Active Projectiles: %zu", projectiles.size());
             ImGui::Separator();
+            ImGui::SliderFloat("Base Spawn Interval", &wave_director.base_spawn_interval, 0.20f, 2.50f, "%.2f s");
             ImGui::SliderFloat("Move Speed", &player.move_speed, 80.0f, 600.0f, "%.0f px/s");
-            ImGui::SliderFloat("Dash Speed", &player.dash_speed, 400.0f, 1400.0f, "%.0f px/s");
-            ImGui::SliderFloat("Dash Duration", &player.dash_duration, 0.08f, 0.40f, "%.2f s");
-            ImGui::SliderFloat("Invuln Duration", &player.invuln_duration, 0.10f, 0.60f, "%.2f s");
             ImGui::SliderFloat("Dash Cooldown", &player.dash_cooldown_duration, 0.20f, 3.00f, "%.2f s");
-            ImGui::Separator();
-            ImGui::Text("Invulnerable: %s", player.is_invulnerable() ? "YES" : "no");
-            ImGui::Text("Cooldown left: %.2fs", player.dash_cooldown);
+
             if (auto* bolt = std::get_if<BoltLauncher>(&weapons.front())) {
                 ImGui::Separator();
                 ImGui::SliderFloat("Fire Interval", &bolt->fire_interval, 0.05f, 1.20f, "%.2f s");
-                ImGui::SliderFloat("Bolt Speed", &bolt->projectile_speed, 200.0f, 1200.0f, "%.0f px/s");
             }
             ImGui::End();
         }

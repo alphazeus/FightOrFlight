@@ -22,8 +22,8 @@
 
 > Enemy waves, spatial collisions, and performance
 
-- [ ] Enemies spawn outside the arena and move into view
-- [ ] Fast triangle swarmers, slow square tanks, and ranged hexagons render clearly
+- [X] Enemies spawn outside the arena and move into view
+- [X] Fast triangle swarmers, slow square tanks, and ranged hexagons render clearly
 - [ ] Hit enemies flash white for `0.07s`
 - [ ] Killed enemies spawn a small burst of colored particles
 - [ ] `rlImGui` shows live entity count and frame time
