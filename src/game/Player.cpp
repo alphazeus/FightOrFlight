@@ -9,6 +9,7 @@ void Player::update(float dt) {
     dash_timer = std::max(0.0f, dash_timer - dt);
     invuln_timer = std::max(0.0f, invuln_timer - dt);
     dash_cooldown = std::max(0.0f, dash_cooldown - dt);
+    hurt_cooldown = std::max(0.0f, hurt_cooldown - dt);
 
     // Handle movement input
     Vector2 input{ 0.0f, 0.0f };

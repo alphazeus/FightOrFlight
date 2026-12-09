@@ -4,11 +4,13 @@
 #include "imgui.h"
 #include "rlImGui.h"
 #include "core/GameConfig.hpp"
+#include "core/SpatialGrid.hpp"
 #include "game/Player.hpp"
 #include "game/Projectile.hpp"
 #include "game/Weapons.hpp"
 #include "game/Enemy.hpp"
 #include "game/WaveDirector.hpp"
+#include "game/Collision.hpp"
 #include <vector>
 
 int main(){
@@ -23,6 +25,10 @@ int main(){
 
     Player player{};
     WaveDirector wave_director{};
+    SpatialGrid<16, 12> grid{
+        static_cast<float>(GameConfig::screen_width),
+        static_cast<float>(GameConfig::screen_height)
+    };
 
     std::vector<Projectile> projectiles;
     projectiles.reserve(256);
@@ -33,6 +39,7 @@ int main(){
     std::vector<WeaponVariant> weapons;
     weapons.emplace_back(BoltLauncher{});
 
+    int total_kills = 0;
     Color arena_bg = Color{ 18, 22, 0, 255 };
     bool show_debug = true;
     
@@ -47,6 +54,8 @@ int main(){
         update_enemies(enemies, player, GameConfig::fixed_dt);
         update_weapons(weapons, player, projectiles, GameConfig::fixed_dt);
         update_projectiles(projectiles, GameConfig::fixed_dt);
+
+        total_kills += resolve_collisions(grid, player, enemies, projectiles);
 
         BeginDrawing();
         ClearBackground(arena_bg);
@@ -63,7 +72,11 @@ int main(){
         render_projectiles(projectiles);
         player.render();
 
-        DrawText("WASD: Move | Mouse: Aim | SPACE: Dash | F1: Inspector", 32, 30, 18, LIGHTGRAY);
+        char hud_buf[128];
+        std::snprintf(hud_buf, sizeof(hud_buf), "HP: %.0f / %.0f   Kills: %d",
+                      player.hp, player.max_hp, total_kills);
+        DrawText(hud_buf, 32, 30, 20, RAYWHITE);
+        DrawText("WASD: Move | Mouse: Aim | SPACE: Dash (i-frames) | F1: Inspector", 32, 56, 17, LIGHTGRAY);
 
         rlImGuiBegin();
         if (show_debug) {

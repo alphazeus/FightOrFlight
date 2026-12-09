@@ -24,10 +24,10 @@
 
 - [X] Enemies spawn outside the arena and move into view
 - [X] Fast triangle swarmers, slow square tanks, and ranged hexagons render clearly
-- [ ] Hit enemies flash white for `0.07s`
+- [X] Hit enemies flash white for `0.07s`
 - [ ] Killed enemies spawn a small burst of colored particles
-- [ ] `rlImGui` shows live entity count and frame time
-- [ ] The game remains smooth with `500+` enemies
+- [X] `rlImGui` shows live entity count and frame time
+- [X] The game remains smooth with `500+` enemies
 
 ### Milestone 3 - XP Gems and the Level-Up Draft
 
