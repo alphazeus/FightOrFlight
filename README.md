@@ -1,11 +1,12 @@
 # Fight Or Flight
 
 <p align="center">
-  <img src="images/milestones/first_screen.png" alt="Fight Or Flight first screen">
+  <img src="images/milestones/PlayerNWeapons.png" alt="Player and Weapons added">
 </p>
 
 <p align="center">
-  <img src="images/milestones/PlayerNWeapons.png" alt="Player and Weapons added">
+  <img src="images/milestones/enemies_collisions.png" alt="Enemies
+  and Collisions">
 </p>
 
 ### Milestone 1 - The Feel Foundation
